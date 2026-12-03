@@ -31,7 +31,7 @@ jobs:
 
       - name: Download exact v1.7.7 source
         env:
-          SOURCE_URL: "https://ucdd69e634dc014f9f8a7c29ee39.dl.dropboxusercontent.com/cd/0/get/DNFx5S87NJhacRfZD5r2dHfyJGnX5dmO1J9TbfMBAMRAUb2yQDnueiWfE63MCOpn934mvp6GlkwHar9mJCvWTR-g3koPBWl2tZriqaGY_5vtZWI_-BfB7S74JtlSO4besMzVsfvPQO0m6Og-4Jdoptl2Cep8ArxU0BjlDu-jUN3dIg/file?c_luid=4c601c6b"
+          SOURCE_URL: "https://uc2eb7a620e161a894c621ef1e2d.dl.dropboxusercontent.com/cd/0/get/DNFHenDxsZLKgtN2ggtNys1R6J7qeQSVArg3Yujkh-r39DvCyzxgc0ViuFy73bdyiweLm3tVq6XSaOUUlaibiDCfoN9tBV6d0Htcx_fUUUZq1S5JtwQ-9x9kjkZF_41dl5VlzsIprvJ0HQ2YDr6Fab7NNANZnJYfsL-G6Lbxerm7Zw/file?c_luid=4c601c6b"
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error "$SOURCE_URL" -o www/index.html
