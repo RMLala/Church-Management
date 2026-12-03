@@ -29,7 +29,7 @@ jobs:
 
       - name: Download exact v1.7.7 source
         env:
-          SOURCE_URL: "https://uc091d86d4e8da5c65405d7c8127.dl.dropboxusercontent.com/cd/0/get/DNFLfiBGP-ZgjMj3D77HSVWyX4SYYMs779eqMGPymvzVD-gUb_shkniAAOVIN6tjtZBYbGpP-D28zvJw7hzsdZKJ_8aAcad8kU3Rqel5PHvUnk3QyVrRnOt1jo5cVocn-V-niZ2nHwWvQ65VGGaMA-OABxBLGUna7x4EWFq6v8umIA/file?c_luid=4c601c6b"
+          SOURCE_URL: "https://ucd0bdddc96416ad96ad22ab9e84.dl.dropboxusercontent.com/cd/0/get/DNES7pvq8LzorzXxwS2cE3DLJzU-WwJZmFdL6KmktAmASZ3MPS-RboZDMvYs7s5Qr-J6w0_GxdhTSRiPDq7kld3f_0HtVkQnRjcWy-4iAwbJsvFDbdYlAwrBVc5shfh2qPQXhQ_T4uT2_HEo7ZrsClZ8ZEBKdPQ_dckQelX66yksbg/file?c_luid=4c601c6b"
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error "$SOURCE_URL" -o www/index.html
@@ -282,8 +282,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Check Android signing configuration
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare signed release when signing secrets are configured
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        if: steps.signing.outputs.configured == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -299,7 +313,7 @@ jobs:
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload signed release APK
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Church-Management-v1.7.7-release-signed
