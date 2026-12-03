@@ -12,6 +12,9 @@ const required=['window.churchCentralExport','window.churchCentralImport','centr
 for(const marker of required)assert.ok(html.includes(marker),`Missing required feature marker: ${marker}`);
 assert.ok(!/serviceWorker\.register|navigator\.serviceWorker/.test(html),'PWA/service worker must not be added');
 assert.ok(!/onclick="cmFinanceProject\('\$\{p\.id\}'\)"/.test(html),'Undefined project variable remains in finance KPI action');
+assert.ok(!html.includes("db7.audit.some(x=>x.action==='Jeu démo 1.7.0 chargé')"), 'Demo data must be reloadable after a clean removal');
+assert.ok(html.includes("raw.application&&raw.application!==APP_SLUG"), 'Restore must reject backups from another app');
+assert.ok(!html.includes("['spent','Dépenses réalisées (MGA)','number']"), 'Project spending KPI must come from source records');
 assert.ok(html.includes('row={...existing,...row,id}'),'Central record edit must preserve metadata');
 assert.ok(html.includes("aggregation:'Somme'"),'KPI aggregation mode missing');
 assert.ok(html.includes("conventionData:localStorage.getItem('convention-pilotage-v2')"),'Full backup must include separate Convention Pro data');
