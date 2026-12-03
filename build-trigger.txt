@@ -1,0 +1,1 @@
+Build demandé : Church Management v1.7.8 — tests, APK Debug/Release API23/API29 et archive complète. Branche release/church-management-v1.7.8.
