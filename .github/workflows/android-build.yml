@@ -231,7 +231,8 @@ jobs:
               }
               @JavascriptInterface public void saveDownload(String name,String base64,String mime){
                 try {
-                  byte[] bytes=Base64.decode(base64,Base64.DEFAULT);\n              if(Build.VERSION.SDK_INT<29 && ContextCompat.checkSelfPermission(activity,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){ ActivityCompat.requestPermissions(activity,new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQ_WRITE); Toast.makeText(activity,"Autorisez le stockage puis relancez l’export.",Toast.LENGTH_LONG).show(); return; }
+                  byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+              if(Build.VERSION.SDK_INT<29 && ContextCompat.checkSelfPermission(activity,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){ ActivityCompat.requestPermissions(activity,new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQ_WRITE); Toast.makeText(activity,"Autorisez le stockage puis relancez l’export.",Toast.LENGTH_LONG).show(); return; }
                   String safe=name==null?"church-export":name.replaceAll("[^a-zA-Z0-9._-]","_");
                   if(Build.VERSION.SDK_INT>=29){
                     ContentValues v=new ContentValues();v.put(MediaStore.Downloads.DISPLAY_NAME,safe);
