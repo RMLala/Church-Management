@@ -24,14 +24,14 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Download exact v1.7.7 source
         env:
-          SOURCE_URL: "https://ucd0bdddc96416ad96ad22ab9e84.dl.dropboxusercontent.com/cd/0/get/DNES7pvq8LzorzXxwS2cE3DLJzU-WwJZmFdL6KmktAmASZ3MPS-RboZDMvYs7s5Qr-J6w0_GxdhTSRiPDq7kld3f_0HtVkQnRjcWy-4iAwbJsvFDbdYlAwrBVc5shfh2qPQXhQ_T4uT2_HEo7ZrsClZ8ZEBKdPQ_dckQelX66yksbg/file?c_luid=4c601c6b"
+          SOURCE_URL: "https://ucdd69e634dc014f9f8a7c29ee39.dl.dropboxusercontent.com/cd/0/get/DNFx5S87NJhacRfZD5r2dHfyJGnX5dmO1J9TbfMBAMRAUb2yQDnueiWfE63MCOpn934mvp6GlkwHar9mJCvWTR-g3koPBWl2tZriqaGY_5vtZWI_-BfB7S74JtlSO4besMzVsfvPQO0m6Og-4Jdoptl2Cep8ArxU0BjlDu-jUN3dIg/file?c_luid=4c601c6b"
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error "$SOURCE_URL" -o www/index.html
