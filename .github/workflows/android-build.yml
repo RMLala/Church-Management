@@ -29,7 +29,7 @@ jobs:
 
       - name: Download exact v1.7.7 source
         env:
-          SOURCE_URL: "https://uc7f482cc703e0e1798785de0e89.dl.dropboxusercontent.com/cd/0/get/DNGEP6KK8ZOlQflojSXXyPKUPJxUBwUEGg-wB-sT-eIDGs-yto_WzuOByBRzQcXXMCxCO3UBguXx9NOP5HHkm8QltMgWXkEhPU0xRX4HheTtNBNao7R--MQvq2pBCza2VXOaCaj4RrbaErIdU1MAX2lC29xg5rDTXxrsQJsbdpPS9A/file?c_luid=4c601c6b"
+          SOURCE_URL: "https://uc091d86d4e8da5c65405d7c8127.dl.dropboxusercontent.com/cd/0/get/DNFLfiBGP-ZgjMj3D77HSVWyX4SYYMs779eqMGPymvzVD-gUb_shkniAAOVIN6tjtZBYbGpP-D28zvJw7hzsdZKJ_8aAcad8kU3Rqel5PHvUnk3QyVrRnOt1jo5cVocn-V-niZ2nHwWvQ65VGGaMA-OABxBLGUna7x4EWFq6v8umIA/file?c_luid=4c601c6b"
         run: |
           mkdir -p www
           curl --fail --location --silent --show-error "$SOURCE_URL" -o www/index.html
@@ -110,7 +110,7 @@ jobs:
                 $('cm-lock-bio').style.display='block';
                 $('cm-lock-bio').onclick=()=>{error.textContent='';bridge.authenticateBiometric();};
                 window.__cmBiometricResult=ok=>{if(ok)unlock();else{error.textContent='Biométrie indisponible ou annulée. Utilisez votre PIN.';showPinFallback();}};
-                try{bridge.authenticateBiometric();}catch(e){showPinFallback();}
+                try{if(bridge.hasBiometric())bridge.authenticateBiometric();else showPinFallback();}catch(e){showPinFallback();}
               }
             };
             if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
@@ -231,7 +231,7 @@ jobs:
               }
               @JavascriptInterface public void saveDownload(String name,String base64,String mime){
                 try {
-                  byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+                  byte[] bytes=Base64.decode(base64,Base64.DEFAULT);\n              if(Build.VERSION.SDK_INT<29 && ContextCompat.checkSelfPermission(activity,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){ ActivityCompat.requestPermissions(activity,new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQ_WRITE); Toast.makeText(activity,"Autorisez le stockage puis relancez l’export.",Toast.LENGTH_LONG).show(); return; }
                   String safe=name==null?"church-export":name.replaceAll("[^a-zA-Z0-9._-]","_");
                   if(Build.VERSION.SDK_INT>=29){
                     ContentValues v=new ContentValues();v.put(MediaStore.Downloads.DISPLAY_NAME,safe);
