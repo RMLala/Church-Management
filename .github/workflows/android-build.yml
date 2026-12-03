@@ -1,0 +1,324 @@
+name: Church Management Android Build
+
+on:
+  push:
+    branches:
+      - release/church-management-v1.7.7
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node and Java
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Download exact v1.7.7 source
+        env:
+          SOURCE_URL: "https://uc2eb7a620e161a894c621ef1e2d.dl.dropboxusercontent.com/cd/0/get/DNFHenDxsZLKgtN2ggtNys1R6J7qeQSVArg3Yujkh-r39DvCyzxgc0ViuFy73bdyiweLm3tVq6XSaOUUlaibiDCfoN9tBV6d0Htcx_fUUUZq1S5JtwQ-9x9kjkZF_41dl5VlzsIprvJ0HQ2YDr6Fab7NNANZnJYfsL-G6Lbxerm7Zw/file?c_luid=4c601c6b"
+        run: |
+          mkdir -p www
+          curl --fail --location --silent --show-error "$SOURCE_URL" -o www/index.html
+          test "$(wc -c < www/index.html)" -eq 212120
+          echo "Downloaded source bytes: $(wc -c < www/index.html)"
+          sha256sum www/index.html
+
+      - name: Create Capacitor Android project
+        run: |
+          cat > package.json <<'JSON'
+          {"name":"church-management-android","version":"1.7.7","private":true,"type":"module","scripts":{"build":"node -e \"console.log('Church Management v1.7.7')\""},"dependencies":{"@capacitor/core":"7.4.3","@capacitor/android":"7.4.3"},"devDependencies":{"@capacitor/cli":"7.4.3"}}
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.rmlala.churchmanagement","appName":"Church Management","webDir":"www","bundledWebRuntime":false}
+          JSON
+          npm install
+          npx cap add android
+
+      - name: Add native PIN, biometric, secure storage and Downloads bridge
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('www/index.html')
+          html=p.read_text(encoding='utf-8')
+          script=r"""
+          <script>
+          (() => {
+            const boot = () => {
+              if (!window.ChurchBridge || document.getElementById('cm-native-lock')) return;
+              const bridge = window.ChurchBridge;
+              const style = document.createElement('style');
+              style.textContent = '#cm-native-lock{position:fixed;inset:0;z-index:2147483000;background:#f6f5ef;display:grid;place-items:center;padding:22px;font-family:system-ui;color:#253d35}#cm-native-lock .cm-lock-card{width:min(420px,100%);background:#fffefa;border:1px solid #e3e5da;border-radius:18px;padding:28px;box-shadow:0 18px 60px #243b3020}#cm-native-lock h2{font:28px Georgia;margin:0 0 8px}#cm-native-lock p{font-size:13px;color:#747b70;line-height:1.6}#cm-native-lock input{width:100%;box-sizing:border-box;padding:14px;border:1px solid #d7ddce;border-radius:9px;font-size:22px;letter-spacing:8px;text-align:center;margin:10px 0}#cm-native-lock button{width:100%;padding:13px;border:0;border-radius:9px;background:#224d40;color:white;font-weight:650;margin-top:9px}#cm-native-lock button.secondary{background:#e9eee3;color:#253d35}#cm-native-lock .cm-lock-error{color:#a43e36;min-height:20px;font-size:12px}';
+              document.head.appendChild(style);
+              const box=document.createElement('div');
+              box.id='cm-native-lock';
+              box.innerHTML='<div class="cm-lock-card"><div style="font-size:11px;letter-spacing:2px;color:#b38b49;font-weight:700;margin-bottom:12px">CHURCH MANAGEMENT · PROTECTION</div><h2 id="cm-lock-title">Accès sécurisé</h2><p id="cm-lock-help">Authentifiez-vous pour accéder à vos données.</p><div id="cm-lock-fields"></div><div class="cm-lock-error" id="cm-lock-error"></div><button id="cm-lock-primary">Continuer</button><button class="secondary" id="cm-lock-bio" style="display:none">Utiliser la biométrie</button></div>';
+              document.body.appendChild(box);
+              const $=id=>document.getElementById(id);
+              const fields=$('cm-lock-fields');
+              const error=$('cm-lock-error');
+              const pinKey='church-app-pin-v1';
+              const enc=s=>new TextEncoder().encode(s);
+              const hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+              async function digest(pin,salt){
+                const key=await crypto.subtle.importKey('raw',enc(pin),'PBKDF2',false,['deriveBits']);
+                return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc(salt),iterations:150000,hash:'SHA-256'},key,256));
+              }
+              function pinInput(placeholder){fields.innerHTML='<input id="cm-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="'+placeholder+'" aria-label="Code PIN à 4 chiffres">';$('cm-pin').focus();}
+              function unlock(){box.remove();style.remove();}
+              function setView(title,help,placeholder,button,handler){
+                $('cm-lock-title').textContent=title;$('cm-lock-help').textContent=help;
+                pinInput(placeholder);$('cm-lock-primary').textContent=button;$('cm-lock-primary').onclick=handler;
+              }
+              function showPinFallback(){ $('cm-lock-bio').style.display='none'; setView('Saisir votre PIN','Entrez votre code personnel à 4 chiffres.','••••','Déverrouiller',verifyPin); }
+              async function verifyPin(){
+                const pin=$('cm-pin')?.value||'';
+                if(!/^\d{4}$/.test(pin)){error.textContent='Le PIN doit contenir exactement 4 chiffres.';return;}
+                const saved=JSON.parse(bridge.getSecure(pinKey)||'null');
+                if(saved && await digest(pin,saved.salt)===saved.hash){unlock();return;}
+                error.textContent='Code incorrect. Réessayez.';
+                $('cm-pin').value='';
+              }
+              async function setupPin(){
+                const first=$('cm-pin')?.value||'';
+                if(!/^\d{4}$/.test(first)){error.textContent='Choisissez un PIN de 4 chiffres.';return;}
+                setView('Confirmer le PIN','Saisissez une seconde fois le même code.','••••','Confirmer',async()=>{
+                  const second=$('cm-pin')?.value||'';
+                  if(second!==first){error.textContent='Les deux codes ne correspondent pas.';setView('Créer votre PIN','Choisissez un code personnel à 4 chiffres.','••••','Continuer',setupPin);return;}
+                  const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+                  bridge.setSecure(pinKey,JSON.stringify({salt,hash:await digest(first,salt)}));
+                  unlock();
+                });
+              }
+              const saved=bridge.getSecure(pinKey);
+              if(!saved){setView('Créer votre PIN','Première utilisation : définissez un code PIN à 4 chiffres. Il sera stocké chiffré sur cet appareil.','••••','Continuer',setupPin);}
+              else{
+                showPinFallback();
+                $('cm-lock-bio').style.display='block';
+                $('cm-lock-bio').onclick=()=>{error.textContent='';bridge.authenticateBiometric();};
+                window.__cmBiometricResult=ok=>{if(ok)unlock();else{error.textContent='Biométrie indisponible ou annulée. Utilisez votre PIN.';showPinFallback();}};
+                try{if(bridge.hasBiometric())bridge.authenticateBiometric();else showPinFallback();}catch(e){showPinFallback();}
+              }
+            };
+            if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+          })();
+          </script>
+          """
+          marker='</body>'
+          if marker not in html: raise SystemExit('HTML body closing tag not found')
+          html=html.replace(marker,script+'\n'+marker,1)
+          p.write_text(html,encoding='utf-8')
+          PY
+
+          mkdir -p android/app/src/main/java/com/rmlala/churchmanagement
+          cat > android/app/src/main/java/com/rmlala/churchmanagement/MainActivity.java <<'JAVA'
+          package com.rmlala.churchmanagement;
+
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import android.widget.Toast;
+          import androidx.annotation.NonNull;
+          import androidx.biometric.BiometricManager;
+          import androidx.biometric.BiometricPrompt;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+          import java.nio.ByteBuffer;
+          import java.security.KeyStore;
+          import javax.crypto.Cipher;
+          import javax.crypto.KeyGenerator;
+          import javax.crypto.SecretKey;
+          import javax.crypto.spec.GCMParameterSpec;
+          import android.security.keystore.KeyGenParameterSpec;
+          import android.security.keystore.KeyProperties;
+
+          public class MainActivity extends BridgeActivity {
+            private static final String KEY_ALIAS = "ChurchManagementSecureV1";
+            private static final int REQ_WRITE = 7712;
+            private String pendingName, pendingData, pendingMime;
+
+            @Override public void onCreate(Bundle state) {
+              super.onCreate(state);
+              WebView web = getBridge().getWebView();
+              web.addJavascriptInterface(new ChurchBridge(this), "ChurchBridge");
+            }
+
+            private SecretKey secretKey() throws Exception {
+              KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
+              if(ks.containsAlias(KEY_ALIAS)) return (SecretKey)ks.getKey(KEY_ALIAS,null);
+              KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+              kg.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+              return kg.generateKey();
+            }
+            private String encrypt(String value) throws Exception {
+              Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,secretKey());
+              byte[] iv=c.getIV(), data=c.doFinal(value.getBytes("UTF-8"));
+              ByteBuffer b=ByteBuffer.allocate(4+iv.length+data.length); b.putInt(iv.length).put(iv).put(data);
+              return Base64.encodeToString(b.array(),Base64.NO_WRAP);
+            }
+            private String decrypt(String value) throws Exception {
+              byte[] raw=Base64.decode(value,Base64.NO_WRAP); ByteBuffer b=ByteBuffer.wrap(raw);
+              int n=b.getInt(); byte[] iv=new byte[n], data=new byte[b.remaining()-n]; b.get(iv); b.get(data);
+              Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,secretKey(),new GCMParameterSpec(128,iv));
+              return new String(c.doFinal(data),"UTF-8");
+            }
+
+            public class ChurchBridge {
+              private final Activity activity;
+              ChurchBridge(Activity a){activity=a;}
+              @JavascriptInterface public String getSecure(String name){
+                try { String v=activity.getSharedPreferences("church_secure",0).getString(name,null); return v==null?"":decrypt(v); }
+                catch(Exception e){return "";}
+              }
+              @JavascriptInterface public void setSecure(String name,String value){
+                try { activity.getSharedPreferences("church_secure",0).edit().putString(name,encrypt(value)).apply(); }
+                catch(Exception e){activity.runOnUiThread(()->Toast.makeText(activity,"Stockage sécurisé indisponible",Toast.LENGTH_LONG).show());}
+              }
+              @JavascriptInterface public void removeSecure(String name){activity.getSharedPreferences("church_secure",0).edit().remove(name).apply();}
+              @JavascriptInterface public boolean hasBiometric(){
+                return BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS;
+              }
+              @JavascriptInterface public void authenticateBiometric(){
+                activity.runOnUiThread(()->{
+                  int authenticators=BiometricManager.Authenticators.BIOMETRIC_WEAK;
+                  if(Build.VERSION.SDK_INT>=30) authenticators|=BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                  BiometricPrompt.PromptInfo.Builder builder=new BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Church Management").setSubtitle("Confirmez votre identité");
+                  if(Build.VERSION.SDK_INT>=30) builder.setAllowedAuthenticators(authenticators);
+                  else builder.setNegativeButtonText("Utiliser le PIN");
+                  BiometricPrompt prompt=new BiometricPrompt((androidx.fragment.app.FragmentActivity)activity,
+                    ContextCompat.getMainExecutor(activity),new BiometricPrompt.AuthenticationCallback(){
+                      @Override public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result){
+                        activity.runOnUiThread(()->activity.getWindow().getDecorView().post(()->{
+                          WebView w=getBridge().getWebView(); w.evaluateJavascript("window.__cmBiometricResult&&window.__cmBiometricResult(true)",null);
+                        }));
+                      }
+                      @Override public void onAuthenticationError(int code,@NonNull CharSequence msg){
+                        WebView w=getBridge().getWebView(); w.evaluateJavascript("window.__cmBiometricResult&&window.__cmBiometricResult(false)",null);
+                      }
+                    });
+                  prompt.authenticate(builder.build());
+                });
+              }
+              @JavascriptInterface public void saveDownload(String name,String base64,String mime){
+                try {
+                  byte[] bytes=Base64.decode(base64,Base64.DEFAULT);
+              if(Build.VERSION.SDK_INT<29 && ContextCompat.checkSelfPermission(activity,Manifest.permission.WRITE_EXTERNAL_STORAGE)!=PackageManager.PERMISSION_GRANTED){ ActivityCompat.requestPermissions(activity,new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},REQ_WRITE); Toast.makeText(activity,"Autorisez le stockage puis relancez l’export.",Toast.LENGTH_LONG).show(); return; }
+                  String safe=name==null?"church-export":name.replaceAll("[^a-zA-Z0-9._-]","_");
+                  if(Build.VERSION.SDK_INT>=29){
+                    ContentValues v=new ContentValues();v.put(MediaStore.Downloads.DISPLAY_NAME,safe);
+                    v.put(MediaStore.Downloads.MIME_TYPE,mime==null?"application/octet-stream":mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/Church Management");
+                    v.put(MediaStore.Downloads.IS_PENDING,1);
+                    Uri uri=activity.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,v);
+                    if(uri==null) throw new Exception("MediaStore insert failed");
+                    try(OutputStream out=activity.getContentResolver().openOutputStream(uri)){out.write(bytes);}
+                    v.clear();v.put(MediaStore.Downloads.IS_PENDING,0);activity.getContentResolver().update(uri,v,null,null);
+                  } else {
+                    File dir=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"Church Management");
+                    if(!dir.exists()&&!dir.mkdirs())throw new Exception("Cannot create folder");
+                    try(FileOutputStream out=new FileOutputStream(new File(dir,safe))){out.write(bytes);}
+                  }
+                  activity.runOnUiThread(()->Toast.makeText(activity,"Fichier enregistré dans Download/Church Management",Toast.LENGTH_LONG).show());
+                } catch(Exception e){activity.runOnUiThread(()->Toast.makeText(activity,"Échec de l’enregistrement : "+e.getMessage(),Toast.LENGTH_LONG).show());}
+              }
+            }
+          }
+          JAVA
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          s=s.replace('<application', '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n    <application',1)
+          p.write_text(s)
+          p=Path('android/app/build.gradle')
+          s=p.read_text()
+          if 'androidx.biometric:biometric' not in s:
+            s=s.replace('dependencies {','dependencies {\n    implementation "androidx.biometric:biometric:1.1.0"',1)
+          p.write_text(s)
+          PY
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Church-Management-v1.7.7-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Check Android signing configuration
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare signed release when signing secrets are configured
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > android/release.keystore
+          cd android
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/release.keystore" \
+            -Pandroid.injected.signing.store.password="$STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Upload signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Church-Management-v1.7.7-release-signed
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
