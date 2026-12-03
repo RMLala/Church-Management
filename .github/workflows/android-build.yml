@@ -358,11 +358,13 @@ jobs:
           cp docs/*.md delivery/docs/
           cp scripts/verify-html.mjs delivery/
           cp tests/*.mjs delivery/
-          mkdir -p delivery/android-source
-          cp -R android/app/src delivery/android-source/app-src
-          cp android/app/build.gradle android/build.gradle android/settings.gradle android/gradle.properties android/gradlew android/gradlew.bat delivery/android-source/
+          mkdir -p delivery/android-source/app
+          cp -R android/app/src delivery/android-source/app/src
+          cp android/app/build.gradle delivery/android-source/app/build.gradle
+          cp android/app/proguard-rules.pro delivery/android-source/app/ 2>/dev/null || true
+          cp android/build.gradle android/settings.gradle android/gradle.properties android/gradlew android/gradlew.bat delivery/android-source/
           cp -R android/gradle delivery/android-source/gradle
-          cp package.json capacitor.config.json delivery/android-source/
+          cp package.json package-lock.json capacitor.config.json delivery/android-source/
           cp www/index.html delivery/android-source/webview-index.html
           (cd delivery && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256)
           cd delivery
