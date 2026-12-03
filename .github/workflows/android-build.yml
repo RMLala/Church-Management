@@ -37,6 +37,17 @@ jobs:
           echo "Downloaded source bytes: $(wc -c < www/index.html)"
           sha256sum www/index.html
 
+      - name: Create Capacitor Android project
+        run: |
+          cat > package.json <<'JSON'
+          {"name":"church-management-android","version":"1.7.7","private":true,"type":"module","scripts":{"build":"node -e \"console.log('Church Management v1.7.7')\""},"dependencies":{"@capacitor/core":"7.4.3","@capacitor/android":"7.4.3"},"devDependencies":{"@capacitor/cli":"7.4.3"}}
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.rmlala.churchmanagement","appName":"Church Management","webDir":"www","bundledWebRuntime":false}
+          JSON
+          npm install
+          npx cap add android
+
       - name: Add native PIN, biometric, secure storage and Downloads bridge
         run: |
           python3 - <<'PY'
@@ -108,7 +119,7 @@ jobs:
           """
           marker='</body>'
           if marker not in html: raise SystemExit('HTML body closing tag not found')
-          html=html.replace(marker,script+'\\n'+marker,1)
+          html=html.replace(marker,script+'\n'+marker,1)
           p.write_text(html,encoding='utf-8')
           PY
 
@@ -247,25 +258,14 @@ jobs:
           from pathlib import Path
           p=Path('android/app/src/main/AndroidManifest.xml')
           s=p.read_text()
-          s=s.replace('<application', '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\\n    <application',1)
+          s=s.replace('<application', '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n    <application',1)
           p.write_text(s)
           p=Path('android/app/build.gradle')
           s=p.read_text()
           if 'androidx.biometric:biometric' not in s:
-            s=s.replace('dependencies {','dependencies {\\n    implementation "androidx.biometric:biometric:1.1.0"',1)
+            s=s.replace('dependencies {','dependencies {\n    implementation "androidx.biometric:biometric:1.1.0"',1)
           p.write_text(s)
           PY
-
-      - name: Create Capacitor Android project
-        run: |
-          cat > package.json <<'JSON'
-          {"name":"church-management-android","version":"1.7.7","private":true,"type":"module","scripts":{"build":"node -e \"console.log('Church Management v1.7.7')\""},"dependencies":{"@capacitor/core":"7.4.3","@capacitor/android":"7.4.3"},"devDependencies":{"@capacitor/cli":"7.4.3"}}
-          JSON
-          cat > capacitor.config.json <<'JSON'
-          {"appId":"com.rmlala.churchmanagement","appName":"Church Management","webDir":"www","bundledWebRuntime":false}
-          JSON
-          npm install
-          npx cap add android
 
       - name: Build APK
         run: |
