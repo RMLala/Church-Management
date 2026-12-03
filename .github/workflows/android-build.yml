@@ -80,7 +80,7 @@ jobs:
           g=re.sub(r'versionCode\\s+\\d+', 'versionCode 178', g, count=1)
           g=re.sub(r'versionName\\s+"[^"]+"', 'versionName "1.7.8"', g, count=1)
           if 'androidx.biometric:biometric' not in g:
-            g=g.replace('dependencies {','dependencies {\\n    implementation "androidx.biometric:biometric:1.1.0"',1)
+            g=g.replace('dependencies {','dependencies {\n    implementation "androidx.biometric:biometric:1.1.0"',1)
           gradle.write_text(g)
 
           manifest=Path('android/app/src/main/AndroidManifest.xml')
@@ -92,7 +92,7 @@ jobs:
           ]
           for item in perms:
             if item.split('"')[1] not in m:
-              m=m.replace('<application',item+'\\n    <application',1)
+              m=m.replace('<application',item+'\n    <application',1)
           m=m.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"',1)
           if 'ChurchReminderReceiver' not in m:
             m=m.replace('</application>','''<receiver android:name=".ChurchReminderReceiver" android:enabled="true" android:exported="false" />
