@@ -147,8 +147,8 @@ jobs:
               function unlock(){box.remove();style.remove()}
               function setView(title,help,placeholder,button,handler){$('cm-lock-title').textContent=title;$('cm-lock-help').textContent=help;if(placeholder)pinInput(placeholder);else fields.innerHTML='';$('cm-lock-primary').textContent=button;$('cm-lock-primary').onclick=handler}
               function showPinFallback(){$('cm-lock-bio').style.display='none';setView('Saisir votre PIN','Entrez votre code personnel à 4 chiffres.','••••','Déverrouiller',verifyPin)}
-              async function verifyPin(){const pin=$('cm-pin')?.value||'';if(!/^\\d{4}$/.test(pin)){error.textContent='Le PIN doit contenir exactement 4 chiffres.';return}let saved;try{const raw=bridge.getSecure(pinKey);if(raw==='__CH_SECURE_ERROR__'){error.textContent='Stockage sécurisé illisible. Les données sont conservées ; réinstallez uniquement après sauvegarde ou contactez le support.';return}saved=JSON.parse(raw||'null')}catch(e){error.textContent='Lecture sécurisée impossible. Aucun PIN ne sera réinitialisé automatiquement.';return}if(!saved||!saved.salt||!saved.hash){error.textContent='Enregistrement PIN invalide. Contactez le support ; aucune ouverture automatique.';return}if(await digest(pin,saved.salt)===saved.hash){unlock();return}error.textContent='Code incorrect. Réessayez.';$('cm-pin').value=''}
-              async function setupPin(){const first=$('cm-pin')?.value||'';if(!/^\\d{4}$/.test(first)){error.textContent='Choisissez un PIN de 4 chiffres.';return}setView('Confirmer le PIN','Saisissez une seconde fois le même code.','••••','Confirmer',async()=>{const second=$('cm-pin')?.value||'';if(second!==first){error.textContent='Les deux codes ne correspondent pas.';setView('Créer votre PIN','Choisissez un code personnel à 4 chiffres.','••••','Continuer',setupPin);return}const salt=hex(crypto.getRandomValues(new Uint8Array(16))),ok=bridge.setSecure(pinKey,JSON.stringify({salt,hash:await digest(first,salt)}));if(!ok){error.textContent='Échec du stockage sécurisé. L’application reste verrouillée.';return}unlock()})}
+              async function verifyPin(){const pin=$('cm-pin')?.value||'';if(!/^\d{4}$/.test(pin)){error.textContent='Le PIN doit contenir exactement 4 chiffres.';return}let saved;try{const raw=bridge.getSecure(pinKey);if(raw==='__CH_SECURE_ERROR__'){error.textContent='Stockage sécurisé illisible. Les données sont conservées ; réinstallez uniquement après sauvegarde ou contactez le support.';return}saved=JSON.parse(raw||'null')}catch(e){error.textContent='Lecture sécurisée impossible. Aucun PIN ne sera réinitialisé automatiquement.';return}if(!saved||!saved.salt||!saved.hash){error.textContent='Enregistrement PIN invalide. Contactez le support ; aucune ouverture automatique.';return}if(await digest(pin,saved.salt)===saved.hash){unlock();return}error.textContent='Code incorrect. Réessayez.';$('cm-pin').value=''}
+              async function setupPin(){const first=$('cm-pin')?.value||'';if(!/^\d{4}$/.test(first)){error.textContent='Choisissez un PIN de 4 chiffres.';return}setView('Confirmer le PIN','Saisissez une seconde fois le même code.','••••','Confirmer',async()=>{const second=$('cm-pin')?.value||'';if(second!==first){error.textContent='Les deux codes ne correspondent pas.';setView('Créer votre PIN','Choisissez un code personnel à 4 chiffres.','••••','Continuer',setupPin);return}const salt=hex(crypto.getRandomValues(new Uint8Array(16))),ok=bridge.setSecure(pinKey,JSON.stringify({salt,hash:await digest(first,salt)}));if(!ok){error.textContent='Échec du stockage sécurisé. L’application reste verrouillée.';return}unlock()})}
               const saved=bridge.getSecure(pinKey);
               if(saved==='__CH_SECURE_ERROR__'){setView('Stockage sécurisé indisponible','Le PIN existant ne peut pas être lu. Pour éviter tout contournement, la création d’un nouveau PIN est bloquée.','', 'Accès bloqué',()=>{});$('cm-lock-primary').disabled=true;return}
               if(!saved){setView('Créer votre PIN','Première utilisation : définissez un code personnel à 4 chiffres. Il sera stocké chiffré sur cet appareil.','••••','Continuer',setupPin)}
@@ -161,6 +161,11 @@ jobs:
           if '</body>' not in html: raise SystemExit('Balise body absente')
           html=html.replace('</body>',script+'\n</body>',1)
           p.write_text(html,encoding='utf-8')
+          asset=Path('android/app/src/main/assets/public/index.html')
+          asset.parent.mkdir(parents=True,exist_ok=True)
+          asset.write_text(html,encoding='utf-8')
+          if asset.read_text(encoding='utf-8')!=html: raise SystemExit('Android WebView asset differs from injected HTML')
+          if 'if(!/^\\d{4}$/.test(pin))' not in html or 'if(!/^\\d{4}$/.test(first))' not in html: raise SystemExit('PIN validation regex missing from native lock overlay')
           PY
 
           mkdir -p android/app/src/main/java/com/rmlala/churchmanagement
@@ -353,6 +358,12 @@ jobs:
           cp docs/*.md delivery/docs/
           cp scripts/verify-html.mjs delivery/
           cp tests/*.mjs delivery/
+          mkdir -p delivery/android-source
+          cp -R android/app/src delivery/android-source/app-src
+          cp android/app/build.gradle android/build.gradle android/settings.gradle android/gradle.properties android/gradlew android/gradlew.bat delivery/android-source/
+          cp -R android/gradle delivery/android-source/gradle
+          cp package.json capacitor.config.json delivery/android-source/
+          cp www/index.html delivery/android-source/webview-index.html
           (cd delivery && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256)
           cd delivery
           zip -qr ../Church-Management-v1.7.8-Complete-Delivery.zip .
